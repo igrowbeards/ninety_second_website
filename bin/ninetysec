@@ -6,7 +6,7 @@ set -euo pipefail
 
 # TODO: set to the public HTTPS URL of this repo after pushing to GitHub.
 # Override at runtime with NINETYSEC_REPO_URL=... (accepts local paths too).
-REPO_URL="${NINETYSEC_REPO_URL:-https://github.com/OWNER/ninety_second_website.git}"
+REPO_URL="${NINETYSEC_REPO_URL:-https://github.com/igrowbeards/ninety_second_website}"
 
 bold() { printf '\033[1m%s\033[0m' "$*"; }
 die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
