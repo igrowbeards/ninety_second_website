@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ninetysec — bootstrap a new site from the ninety_second_website scaffold.
+# Usage: ninetysec <site-name>
+
+# TODO: set to the public HTTPS URL of this repo after pushing to GitHub.
+# Override at runtime with NINETYSEC_REPO_URL=... (accepts local paths too).
+REPO_URL="${NINETYSEC_REPO_URL:-https://github.com/OWNER/ninety_second_website.git}"
+
+bold() { printf '\033[1m%s\033[0m' "$*"; }
+die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+prompt_yn() {
+  local q="$1" default="${2:-Y}" hint reply
+  hint="[Y/n]"; [[ "$default" == "N" ]] && hint="[y/N]"
+  read -r -p "$q $hint " reply
+  reply="${reply:-$default}"
+  [[ "$reply" =~ ^[Yy]$ ]]
+}
+
+[[ $# -eq 1 ]] || die "usage: ninetysec <site-name>"
+site="$1"
+[[ "$site" =~ ^[a-zA-Z0-9._-]+$ ]] || die "site name must match [a-zA-Z0-9._-]+"
+[[ ! -e "$site" ]] || die "./$site already exists"
+
+command -v git >/dev/null || die "git is required"
+
+printf '%s\n' "$(bold "Cloning scaffold into ./$site/")"
+git clone --depth 1 "$REPO_URL" "$site" >/dev/null 2>&1 \
+  || die "clone failed — is REPO_URL set correctly? (got: $REPO_URL)"
+rm -rf "$site/.git" "$site/bin" "$site/README.md"
+
+printf '%s\n' "$(bold "Initializing git in ./$site/")"
+(
+  cd "$site"
+  git init -q -b main
+  git add -A
+  git commit -q -m "initial"
+)
+
+if command -v gh >/dev/null; then
+  if gh auth status >/dev/null 2>&1; then
+    if prompt_yn "Create GitHub repo and push with gh?"; then
+      (cd "$site" && gh repo create "$site" --public --source=. --push)
+    fi
+  else
+    printf '\n(gh is installed but not authenticated — run: gh auth login)\n'
+  fi
+else
+  printf '\n(install gh for automatic repo creation: https://cli.github.com)\n'
+fi
+
+printf '\n%s\n\n' "$(bold "Next: connect to Cloudflare Pages")"
+cat <<'EOF'
+  1. Open https://dash.cloudflare.com → Workers & Pages → Create → Pages → Connect to Git
+  2. Pick the repo you just created
+  3. Build command:         hugo
+     Output directory:      public
+     Environment variable:  HUGO_VERSION = 0.160.1
+
+EOF
+
+if [[ "$(uname)" == "Darwin" ]]; then
+  if prompt_yn "Open the Cloudflare dashboard now?"; then
+    open "https://dash.cloudflare.com"
+  fi
+fi
+
+printf '\n%s\n' "$(bold "Done.")"
+printf '  cd %s\n' "$site"
+printf '  # edit hugo.toml (title, baseURL) and content/_index.md\n'
+printf '  # hugo server  → http://127.0.0.1:1313\n'
